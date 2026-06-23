@@ -1,9 +1,5 @@
 import axios from 'axios';
-
-// android emulator can't reach "localhost" the normal way, needs 10.0.2.2 instead
-// physical phone needs your computer's actual LAN IP, same wifi as the phone
 const BASE_URL = 'http://10.0.2.2:4000/api';
-
 const client = axios.create({ baseURL: BASE_URL, timeout: 10000 });
 
 export interface ScheduleEntry {

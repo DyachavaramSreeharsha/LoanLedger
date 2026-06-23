@@ -1,172 +1,132 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  ActivityIndicator,
-} from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
-import { createLoan, extractErrorMessage, Loan } from '../api/client';
+import { listLoans, extractErrorMessage, Loan } from '../api/client';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Apply'>;
+type Props = NativeStackScreenProps<RootStackParamList, 'LoanList'>;
 
-export default function ApplyScreen({ navigation }: Props) {
-  const [principal, setPrincipal] = useState('');
-  const [rate, setRate] = useState('');
-  const [tenure, setTenure] = useState('');
-  const [income, setIncome] = useState('');
-  const [loading, setLoading] = useState(false);
+export default function LoanListScreen({ navigation }: Props) {
+  const [loans, setLoans] = useState<Loan[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [rejected, setRejected] = useState<Loan | null>(null);
 
-  async function handleSubmit() {
-    setError(null);
-    setRejected(null);
-
-    const p = parseFloat(principal);
-    const r = parseFloat(rate);
-    const t = parseInt(tenure, 10);
-    const i = parseFloat(income);
-
-    if (!p || !t || !i || isNaN(r)) {
-      setError('Fill in all fields with valid numbers.');
-      return;
-    }
-
+  const load = useCallback(async () => {
+    setLoading(true);
     try {
-      setLoading(true);
-      const loan = await createLoan({
-        principal: p,
-        annualRatePercent: r,
-        tenureMonths: t,
-        monthlyIncome: i,
-      });
-      if (loan.eligible) {
-        navigation.navigate('LoanDetail', { loanId: loan.id });
-      } else {
-        setRejected(loan);
-      }
+      setLoans(await listLoans());
     } catch (err) {
       setError(extractErrorMessage(err));
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-  }
+  }, []);
 
-  function Input(props: { label: string; value: string; onChangeText: (v: string) => void; placeholder: string }) {
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  if (loading) {
     return (
-      <>
-        <Text style={styles.label}>{props.label}</Text>
-        <TextInput
-          style={styles.input}
-          value={props.value}
-          onChangeText={props.onChangeText}
-          keyboardType="numeric"
-          placeholder={props.placeholder}
-          placeholderTextColor="#64748B"
-        />
-      </>
+      <View style={styles.center}>
+        <ActivityIndicator color="#22D3EE" size="large" />
+      </View>
     );
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>LoanLedger</Text>
-      <Text style={styles.subtitle}>New loan application</Text>
-
-      <Input label="Principal (Rs.)" value={principal} onChangeText={setPrincipal} placeholder="500000" />
-      <Input label="Annual interest rate (%)" value={rate} onChangeText={setRate} placeholder="10" />
-      <Input label="Tenure (months)" value={tenure} onChangeText={setTenure} placeholder="24" />
-      <Input label="Monthly income (Rs.)" value={income} onChangeText={setIncome} placeholder="60000" />
-
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-      <TouchableOpacity style={styles.button} onPress={handleSubmit} disabled={loading}>
-        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Check Eligibility</Text>}
+    <View style={styles.screen}>
+      <Text style={styles.title}>Your Loans</Text>
+      {error && <Text style={styles.errorText}>{error}</Text>}
+      <FlatList
+        data={loans}
+        keyExtractor={(item: Loan) => item.id}
+        ListEmptyComponent={<Text style={styles.empty}>No loans yet.</Text>}
+        renderItem={({ item }: { item: Loan }) => (
+          <TouchableOpacity
+            style={styles.card}
+            disabled={!item.eligible}
+            onPress={() => navigation.navigate('LoanDetail', { loanId: item.id })}
+          >
+            <Text style={styles.cardPrincipal}>₹{item.principal.toLocaleString('en-IN')}</Text>
+            <Text style={styles.cardSub}>
+              {item.annualRatePercent}% • {item.tenureMonths} months • {item.eligible ? 'Approved' : 'Rejected'}
+            </Text>
+          </TouchableOpacity>
+        )}
+      />
+      <TouchableOpacity style={styles.fab} onPress={() => navigation.navigate('Apply')}>
+        <Text style={styles.fabText}>+ New Application</Text>
       </TouchableOpacity>
-
-      {rejected && (
-        <View style={styles.rejectionBox}>
-          <Text style={styles.rejectionTitle}>Rejected</Text>
-          <Text style={styles.rejectionText}>{rejected.rejectionReason}</Text>
-        </View>
-      )}
-
-      <TouchableOpacity onPress={() => navigation.navigate('LoanList')} style={{ marginTop: 18 }}>
-        <Text style={styles.link}>View existing loans</Text>
-      </TouchableOpacity>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
+    flex: 1,
+    backgroundColor: '#0F172A',
     padding: 24,
     paddingTop: 60,
-    backgroundColor: '#0F172A',
-    flexGrow: 1,
   },
+
+  center: {
+    flex: 1,
+    backgroundColor: '#0F172A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
   title: {
     fontSize: 26,
     fontWeight: '700',
     color: '#fff',
-  },
-  subtitle: {
-    color: '#94A3B8',
     marginBottom: 24,
   },
-  label: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    marginBottom: 5,
-    marginTop: 14,
+
+  empty: {
+    color: '#94A3B8',
+    textAlign: 'center',
+    marginTop: 40,
+    fontSize: 14,
   },
-  input: {
+
+  errorText: {
+    color: '#F87171',
+    marginBottom: 16,
+  },
+
+  card: {
     backgroundColor: '#1E293B',
     borderColor: '#334155',
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: '#fff',
+    borderRadius: 10,
+    padding: 16,
+    marginBottom: 12,
   },
-  button: {
+
+  cardPrincipal: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+
+  cardSub: {
+    color: '#94A3B8',
+    fontSize: 13,
+    marginTop: 6,
+  },
+
+  fab: {
     backgroundColor: '#22D3EE',
     borderRadius: 8,
     paddingVertical: 14,
     alignItems: 'center',
-    marginTop: 24,
-  },
-  buttonText: {
-    color: '#0F172A',
-    fontWeight: '700',
-  },
-  errorText: {
-    color: '#F87171',
-    marginTop: 16,
-  },
-  rejectionBox: {
-    backgroundColor: '#1E1418',
-    borderColor: '#7F1D1D',
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 14,
     marginTop: 20,
   },
-  rejectionTitle: {
-    color: '#F87171',
+
+  fabText: {
+    color: '#0F172A',
     fontWeight: '700',
-    marginBottom: 4,
-  },
-  rejectionText: {
-    color: '#FCA5A5',
-    fontSize: 13,
-  },
-  link: {
-    color: '#22D3EE',
-    textAlign: 'center',
+    fontSize: 14,
   },
 });

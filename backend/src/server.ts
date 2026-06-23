@@ -1,7 +1,7 @@
 import express, { Request, Response } from 'express';
-import mongoose from 'mongoose';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import sequelize from './db';
 import loanRoutes from './routes/loanRoutes';
 
 dotenv.config();
@@ -14,15 +14,18 @@ app.use('/api', loanRoutes);
 app.get('/api/health', (req: Request, res: Response) => res.json({ status: 'ok' }));
 
 const PORT = process.env.PORT || 4000;
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/loanledger';
 
-mongoose
-  .connect(MONGO_URI)
+sequelize
+  .authenticate()
   .then(() => {
-    console.log('connected to mongodb');
+    console.log('connected to mysql');
+    // sync creates the loans table if it doesn't exist yet
+    return sequelize.sync();
+  })
+  .then(() => {
     app.listen(PORT, () => console.log(`server running on port ${PORT}`));
   })
   .catch((err: Error) => {
-    console.error('mongodb connection failed:', err.message);
+    console.error('mysql connection failed:', err.message);
     process.exit(1);
   });

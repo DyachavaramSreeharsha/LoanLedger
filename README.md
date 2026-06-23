@@ -1,16 +1,15 @@
 # LoanLedger
 
 Loan eligibility checker, EMI calculator, amortization schedule, and repayment
-tracker. Node/Express/MongoDB backend, React Native (Expo) frontend, all TypeScript.
-No payment gateway — repayments are recorded directly to a local MongoDB instance.
+tracker. Node/Express/MySQL backend, React Native (Expo) frontend, all TypeScript.
+No payment gateway — repayments are recorded directly to a local MySQL instance.
 
 **Frontend choice:** React Native (Expo) over plain React web, to match the target
-role (React Native / MERN Developer) on the resume this assignment is based on.
-Tested on an Android emulator.
+role (React Native / MERN Developer). Tested on an Android emulator.
 
 ## Setup — Backend
 
-Requires MongoDB running locally (no managed/cloud DB).
+Requires MySQL running locally.
 
 ```bash
 cd backend
@@ -18,6 +17,20 @@ npm install
 npm test        # verify EMI math passes before running the server
 npm run dev     # starts API on http://localhost:4000
 ```
+
+Create a `.env` file in the `backend` folder:
+PORT=4000
+
+DB_HOST=127.0.0.1
+
+DB_PORT=3306
+
+DB_USER=root
+
+DB_PASSWORD=root123
+
+DB_NAME=loanledger
+The `loans` table is created automatically on first run via Sequelize sync.
 
 Health check: `http://localhost:4000/api/health` → `{"status":"ok"}`
 
@@ -42,12 +55,4 @@ Android emulator. Change to `http://localhost:4000/api` for iOS simulator or web
 | GET | /api/loans/:id/summary | Paid/remaining totals and closed status |
 | POST | /api/loans/:id/repayments | Record a repayment for a given month |
 
-i have mentioned in `SUBMISSION_NOTES.md` for rounding approach and the four judgment-call
-decisions from Section 4.
-
-## Screenshots
-
-In the `screenshots/` folder — it covers both eligibility flows, the full
-schedule with month 24 closing at Rs.0, normal repayment, and the
-out-of-order flagged repayment scenario.
-
+check `SUBMISSION_NOTES.md` for rounding approach.
